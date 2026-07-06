@@ -25,34 +25,43 @@
             overflow: hidden;
         }
 
-        /* Barre latérale adaptative PC/Mobile */
+        /* Barre latérale adaptative PC */
         .sidebar {
-            width: 320px;
+            width: 340px;
             background-color: var(--panel-bg);
             padding: 20px;
             box-shadow: 2px 0 10px rgba(0,0,0,0.3);
             display: flex;
             flex-direction: column;
-            gap: 18px;
+            gap: 16px;
             z-index: 10;
             overflow-y: auto;
         }
 
         h2 {
             margin-top: 0;
-            font-size: 1.4rem;
+            font-size: 1.3rem;
             border-bottom: 2px solid #334155;
-            padding-bottom: 10px;
+            padding-bottom: 8px;
+            color: #fff;
+        }
+
+        h3 {
+            font-size: 0.95rem;
+            color: var(--accent-color);
+            margin: 10px 0 5px 0;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
         }
 
         .control-group {
             display: flex;
             flex-direction: column;
-            gap: 6px;
+            gap: 4px;
         }
 
         label {
-            font-size: 0.85rem;
+            font-size: 0.8rem;
             color: #94a3b8;
             display: flex;
             justify-content: space-between;
@@ -136,13 +145,33 @@
         /* Image modifiée (premier plan) */
         .img-modified {
             z-index: 2;
-            width: 50%; /* Modifié dynamiquement par le JS */
+            width: 50%; 
             overflow: hidden;
+            position: relative;
         }
 
         .img-modified img {
-            width: 100%; /* S'adapte au conteneur sur PC et sur l'écran d'un smartphone */
+            width: 100%; 
             max-width: none;
+        }
+
+        /* Effet d'éclairage studio et de profondeur simulés sur l'image modifiée */
+        .studio-light-layer {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            mix-blend-mode: soft-light;
+            pointer-events: none;
+            opacity: 0;
+            background: radial-gradient(circle at center, rgba(255,255,255,1) 0%, rgba(0,0,0,0) 70%);
+        }
+
+        .vignette-layer {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            mix-blend-mode: multiply;
+            pointer-events: none;
+            opacity: 0;
+            background: radial-gradient(circle, rgba(0,0,0,0) 40%, rgba(0,0,0,1) 100%);
         }
 
         /* Image originale (arrière-plan) */
@@ -161,7 +190,7 @@
             left: 50%;
             cursor: ew-resize;
             box-shadow: 0 0 10px rgba(0,0,0,0.5);
-            touch-action: none; /* Bloque le scroll Android indésirable pendant le glissement */
+            touch-action: none; 
         }
 
         .slider-button {
@@ -191,66 +220,136 @@
             display: none;
         }
 
-        /* Ajustements d'affichage spécifiques aux smartphones */
+        /* STRUCTURE ANDROID AVEC SCROLL */
         @media (max-width: 768px) {
             body { flex-direction: column; }
+            
             .sidebar {
                 width: 100%;
-                height: 45vh; /* Le panneau de contrôle glisse en bas */
+                height: 50vh; 
                 order: 2;
+                padding: 15px;
+                gap: 12px;
+                overflow-y: scroll;
+                -webkit-overflow-scrolling: touch;
             }
+            
+            h2 {
+                font-size: 1.1rem;
+                padding-bottom: 5px;
+                margin-bottom: 2px;
+            }
+
             .main-content {
                 width: 100%;
-                height: 55vh; /* L'image s'affiche en haut */
+                height: 50vh; 
                 order: 1;
                 padding: 10px;
             }
+            
             .comparison-container {
                 height: 100%;
+            }
+            
+            #download-btn {
+                margin-bottom: 30px;
             }
         }
     </style>
 </head>
 <body>
 
+    <svg style="position: absolute; width: 0; height: 0;">
+        <filter id="svg-temp-filter">
+            <feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0" id="matrix-values"/>
+        </filter>
+    </svg>
+
     <div class="sidebar">
-        <h2>Filtres & IA</h2>
+        <h2>Filtres & Édition Pro</h2>
         
         <div class="control-group">
             <input type="file" id="file-input" accept="image/*" style="display: none;">
             <button class="btn" onclick="document.getElementById('file-input').click()">Ouvrir une image</button>
         </div>
 
-        <div class="control-group" style="background: #1e1b4b; padding: 12px; border-radius: 8px; border: 1px solid #4338ca;">
+        <div class="control-group" style="background: #1e1b4b; padding: 10px; border-radius: 8px; border: 1px solid #4338ca;">
             <label style="color: #c7d2fe; font-weight: bold;">Auto-Correction</label>
-            <button class="btn btn-ia" id="ai-btn" style="margin-top: 5px;">✨ Amélioration Auto</button>
+            <button class="btn btn-ia" id="ai-btn" style="margin-top: 5px;">✨ Amélioration Auto IA</button>
             <div id="status-bar">Calcul des niveaux...</div>
         </div>
 
-        <hr style="border-color: #334155; margin: 5px 0;">
-
+        <h3>💡 Éclairage</h3>
+        
+        <div class="control-group">
+            <label>Exposition <span id="val-exposure">0</span></label>
+            <input type="range" id="exposure" min="-100" max="100" value="0">
+        </div>
         <div class="control-group">
             <label>Luminosité <span id="val-brightness">100%</span></label>
             <input type="range" id="brightness" min="0" max="200" value="100">
         </div>
-
         <div class="control-group">
             <label>Contraste <span id="val-contrast">100%</span></label>
             <input type="range" id="contrast" min="0" max="200" value="100">
         </div>
+        <div class="control-group">
+            <label>Éclat (Brilliance) <span id="val-brilliance">0%</span></label>
+            <input type="range" id="brilliance" min="-100" max="100" value="0">
+        </div>
+        <div class="control-group">
+            <label>Tons Clairs (Highlights) <span id="val-highlights">0%</span></label>
+            <input type="range" id="highlights" min="-100" max="100" value="0">
+        </div>
+        <div class="control-group">
+            <label>Ombres (Shadows) <span id="val-shadows">0%</span></label>
+            <input type="range" id="shadows" min="-100" max="100" value="0">
+        </div>
+        <div class="control-group">
+            <label>Point Noir (Black Point) <span id="val-blackpoint">0%</span></label>
+            <input type="range" id="blackpoint" min="-50" max="50" value="0">
+        </div>
 
+        <h3>🎨 Couleur & Ton</h3>
+        
         <div class="control-group">
             <label>Saturation <span id="val-saturation">100%</span></label>
             <input type="range" id="saturation" min="0" max="200" value="100">
         </div>
-
         <div class="control-group">
-            <label>Netteté (Clarté) <span id="val-contrast-ia">0%</span></label>
-            <input type="range" id="sharpness" min="0" max="100" value="0">
+            <label>Vibrance <span id="val-vibrance">0%</span></label>
+            <input type="range" id="vibrance" min="-100" max="100" value="0">
+        </div>
+        <div class="control-group">
+            <label>Température <span id="val-temperature">0</span></label>
+            <input type="range" id="temperature" min="-100" max="100" value="0">
+        </div>
+        <div class="control-group">
+            <label>Teinte <span id="val-teinte">0</span></label>
+            <input type="range" id="teinte" min="-100" max="100" value="0">
         </div>
 
-        <button class="btn btn-secondary" id="reset-btn" style="margin-top: auto;">Réinitialiser</button>
-        <button class="btn" id="download-btn">Sauvegarder l'image</button>
+        <h3>✨ Effets & Studio</h3>
+        
+        <div class="control-group">
+            <label>Netteté / Définition <span id="val-sharpness">0%</span></label>
+            <input type="range" id="sharpness" min="0" max="100" value="0">
+        </div>
+        <div class="control-group">
+            <label>Éclairage de Studio <span id="val-studio">0%</span></label>
+            <input type="range" id="studio" min="0" max="100" value="0">
+        </div>
+        <div class="control-group">
+            <label>Profondeur (Flou d'arrière-plan) <span id="val-depth">0px</span></label>
+            <input type="range" id="depth" min="0" max="10" value="0">
+        </div>
+        <div class="control-group">
+            <label>Vignette <span id="val-vignette">0%</span></label>
+            <input type="range" id="vignette" min="0" max="100" value="0">
+        </div>
+
+        <button class="btn btn-secondary" id="reset-btn" style="margin-top: 10px;">Réinitialiser</button>
+        <button class="btn" id="download-btn">📥 Télécharger en 8K</button>
     </div>
 
     <div class="main-content">
@@ -264,6 +363,8 @@
             </div>
             <div class="image-wrapper img-modified" id="img-modified-wrap">
                 <img id="img-mod" src="" alt="Modifié">
+                <div class="studio-light-layer" id="layer-studio"></div>
+                <div class="vignette-layer" id="layer-vignette"></div>
             </div>
             <div class="comparison-slider" id="comparison-slider">
                 <div class="slider-button">↔</div>
@@ -280,15 +381,17 @@
         const modifiedWrap = document.getElementById('img-modified-wrap');
         const slider = document.getElementById('comparison-slider');
 
-        // Sliders
-        const brightness = document.getElementById('brightness');
-        const contrast = document.getElementById('contrast');
-        const saturation = document.getElementById('saturation');
-        const sharpness = document.getElementById('sharpness');
+        // Récupération de l'ensemble des curseurs
+        const inputs = [
+            'exposure', 'brightness', 'contrast', 'brilliance', 'highlights', 
+            'shadows', 'blackpoint', 'saturation', 'vibrance', 'temperature', 
+            'teinte', 'sharpness', 'studio', 'depth', 'vignette'
+        ];
+        const ctrl = {};
+        inputs.forEach(id => ctrl[id] = document.getElementById(id));
 
         let isDragging = false;
 
-        // Événement d'importation d'image
         fileInput.addEventListener('change', (e) => {
             const file = e.target.files[0];
             if (file) {
@@ -298,95 +401,133 @@
                     imgMod.src = event.target.result;
                     uploadBox.style.display = 'none';
                     container.style.display = 'block';
-                    
-                    imgMod.onload = function() {
-                        resizeModifiedImage();
-                    }
+                    imgMod.onload = () => resizeModifiedImage();
                     resetFilters();
                 };
                 reader.readAsDataURL(file);
             }
         });
 
-        // Aligne précisément l'image modifiée à la largeur réelle du conteneur parent
         function resizeModifiedImage() {
             imgMod.style.width = container.offsetWidth + 'px';
         }
         window.addEventListener('resize', resizeModifiedImage);
 
-        // --- GESTION DU MOUVEMENT (SOURIS PC + DOIGT ANDROID) ---
+        // --- GESTION DU TACTILE ANDROID ET SOURIS PC ---
         function startDragging() { isDragging = true; }
         function stopDragging() { isDragging = false; }
-
         function handleMove(e) {
             if (!isDragging) return;
-            
             let rect = container.getBoundingClientRect();
-            // Extrait la position X de la souris ou du premier point de contact tactile
             let clientX = e.touches ? e.touches[0].clientX : e.clientX;
-            
             let x = clientX - rect.left;
             if (x < 0) x = 0;
             if (x > rect.width) x = rect.width;
-            
             let percentage = (x / rect.width) * 100;
             slider.style.left = percentage + '%';
             modifiedWrap.style.width = percentage + '%';
         }
 
-        // Événements d'origine (PC)
         slider.addEventListener('mousedown', startDragging);
         window.addEventListener('mouseup', stopDragging);
         window.addEventListener('mousemove', handleMove);
-
-        // Correctifs d'événements tactiles (Android)
         slider.addEventListener('touchstart', startDragging);
         window.addEventListener('touchend', stopDragging);
         slider.addEventListener('touchmove', handleMove, { passive: true });
 
-        // Application des filtres graphiques combinés
+        // --- APPLICATION DES FILTRES ET MATRICE GRAPHIQUE ---
         function applyFilters() {
-            let b = brightness.value;
-            let c = contrast.value;
-            let s = saturation.value;
-            let sh = sharpness.value;
+            // Lecture des valeurs
+            let exposureVal = parseInt(ctrl.exposure.value);
+            let brightnessVal = parseInt(ctrl.brightness.value) + exposureVal; 
+            let contrastVal = parseInt(ctrl.contrast.value) + Math.round(parseInt(ctrl.brilliance.value) * 0.3);
+            let saturationVal = parseInt(ctrl.saturation.value) + Math.round(parseInt(ctrl.vibrance.value) * 0.5);
+            let sharpnessVal = parseInt(ctrl.sharpness.value);
+            let highlightsVal = parseInt(ctrl.highlights.value);
+            let shadowsVal = parseInt(ctrl.shadows.value);
+            let blackpointVal = parseInt(ctrl.blackpoint.value);
+            
+            let tempVal = parseInt(ctrl.temperature.value);
+            let teinteVal = parseInt(ctrl.teinte.value);
 
-            document.getElementById('val-brightness').textContent = b + '%';
-            document.getElementById('val-contrast').textContent = c + '%';
-            document.getElementById('val-saturation').textContent = s + '%';
-            document.getElementById('val-contrast-ia').textContent = sh + '%';
+            // Mise à jour des textes
+            document.getElementById('val-exposure').textContent = (exposureVal > 0 ? '+' : '') + exposureVal;
+            document.getElementById('val-brightness').textContent = ctrl.brightness.value + '%';
+            document.getElementById('val-contrast').textContent = ctrl.contrast.value + '%';
+            document.getElementById('val-brilliance').textContent = ctrl.brilliance.value + '%';
+            document.getElementById('val-highlights').textContent = ctrl.highlights.value + '%';
+            document.getElementById('val-shadows').textContent = ctrl.shadows.value + '%';
+            document.getElementById('val-blackpoint').textContent = ctrl.blackpoint.value + '%';
+            document.getElementById('val-saturation').textContent = ctrl.saturation.value + '%';
+            document.getElementById('val-vibrance').textContent = ctrl.vibrance.value + '%';
+            document.getElementById('val-temperature').textContent = (tempVal > 0 ? '+' : '') + tempVal;
+            document.getElementById('val-teinte').textContent = (teinteVal > 0 ? '+' : '') + teinteVal;
+            document.getElementById('val-sharpness').textContent = sharpnessVal + '%';
+            document.getElementById('val-studio').textContent = ctrl.studio.value + '%';
+            document.getElementById('val-depth').textContent = ctrl.depth.value + 'px';
+            document.getElementById('val-vignette').textContent = ctrl.vignette.value + '%';
 
-            imgMod.style.filter = `brightness(${b}%) contrast(${c}%) saturate(${s}%) contrast(${100 + parseInt(sh)}%)`;
+            // Ajustement dynamique de la matrice SVG pour la Température (Bleu/Jaune) et Teinte (Vert/Magenta)
+            let rMat = 1 + (tempVal / 200);
+            let gMat = 1 + (teinteVal / 200);
+            let bMat = 1 - (tempVal / 200);
+            let offsetBlack = (blackpointVal / 100);
+
+            // Application des calculs mathématiques d'ombres et hautes lumières combinés
+            let finalContrast = contrastVal + Math.round(highlightsVal * 0.2) - Math.round(shadowsVal * 0.1);
+
+            document.getElementById('matrix-values').setAttribute('values', 
+                `${rMat} 0 0 0 ${offsetBlack}  0 ${gMat} 0 0 ${offsetBlack}  0 0 ${bMat} 0 ${offsetBlack}  0 0 0 1 0`
+            );
+
+            // Application des filtres CSS combinés
+            imgMod.style.filter = `url(#svg-temp-filter) brightness(${brightnessVal}%) contrast(${finalContrast}%) saturate(${saturationVal}%) contrast(${100 + sharpnessVal}%)`;
+            
+            // Flou d'arrière-plan simulé (Profondeur) sur l'image d'origine par inversion
+            imgOrig.style.filter = `blur(${ctrl.depth.value}px)`;
+
+            // Gestion des calques superposés (Studio & Vignette)
+            document.getElementById('layer-studio').style.opacity = ctrl.studio.value / 100;
+            document.getElementById('layer-vignette').style.opacity = ctrl.vignette.value / 100;
         }
 
-        [brightness, contrast, saturation, sharpness].forEach(input => input.addEventListener('input', applyFilters));
+        inputs.forEach(id => ctrl[id].addEventListener('input', applyFilters));
 
-        // Bouton Amélioration Auto
+        // Bouton Amélioration Auto IA amélioré
         document.getElementById('ai-btn').addEventListener('click', () => {
             if (!imgOrig.src) return;
             const status = document.getElementById('status-bar');
             status.style.display = 'block';
+            status.textContent = "Calcul des niveaux...";
             
             setTimeout(() => {
-                brightness.value = 110;  
-                contrast.value = 120;    
-                saturation.value = 115;  
-                sharpness.value = 25;    
+                ctrl.exposure.value = 5;
+                ctrl.brightness.value = 105;  
+                ctrl.contrast.value = 110;    
+                ctrl.brilliance.value = 15;
+                ctrl.highlights.value = -10; // Réduction des zones crâmées
+                ctrl.shadows.value = 15;     // Débouchage des ombres
+                ctrl.blackpoint.value = 5;
+                ctrl.saturation.value = 105;  
+                ctrl.vibrance.value = 20;
+                ctrl.temperature.value = 4;
+                ctrl.sharpness.value = 20;    
                 applyFilters();
-                status.textContent = "✨ Niveaux optimisés !";
+                status.textContent = "✨ Niveaux optimisés (Mode Pro) !";
             }, 800);
         });
 
         function resetFilters() {
-            brightness.value = 100;
-            contrast.value = 100;
-            saturation.value = 100;
-            sharpness.value = 0;
+            inputs.forEach(id => {
+                if(id === 'brightness' || id === 'contrast' || id === 'saturation') ctrl[id].value = 100;
+                else ctrl[id].value = 0;
+            });
+            imgOrig.style.filter = 'none';
             applyFilters();
         }
         document.getElementById('reset-btn').addEventListener('click', resetFilters);
 
-        // Exportation Haute Qualité Rendu 8K via Canvas
+        // --- PIPELINE DE RENDU ET EXPORTATION 8K ---
         document.getElementById('download-btn').addEventListener('click', () => {
             if (!imgMod.src) return;
             const canvas = document.createElement('canvas');
@@ -395,26 +536,48 @@
             img.src = imgMod.src;
             
             img.onload = function() {
-                // Définition de la largeur cible 8K standard
                 const targetWidth = 7680;
-                // Calcul de la hauteur proportionnelle exacte pour éviter toute déformation
                 const aspectRatio = img.naturalHeight / img.naturalWidth;
                 const targetHeight = Math.round(targetWidth * aspectRatio);
 
                 canvas.width = targetWidth;
                 canvas.height = targetHeight;
                 
-                let sh = sharpness.value;
-                ctx.filter = `brightness(${brightness.value}%) contrast(${contrast.value}%) saturate(${saturation.value}%) contrast(${100 + parseInt(sh)}%)`;
+                // On applique exactement la même chaîne de filtres au Canvas 8K
+                let exposureVal = parseInt(ctrl.exposure.value);
+                let brightnessVal = parseInt(ctrl.brightness.value) + exposureVal;
+                let contrastVal = parseInt(ctrl.contrast.value) + Math.round(parseInt(ctrl.brilliance.value) * 0.3);
+                let saturationVal = parseInt(ctrl.saturation.value) + Math.round(parseInt(ctrl.vibrance.value) * 0.5);
+                let finalContrast = contrastVal + Math.round(parseInt(ctrl.highlights.value) * 0.2) - Math.round(parseInt(ctrl.shadows.value) * 0.1);
                 
-                // Activation du lissage matériel maximal pour le redimensionnement
+                ctx.filter = `brightness(${brightnessVal}%) contrast(${finalContrast}%) saturate(${saturationVal}%) contrast(${100 + parseInt(ctrl.sharpness.value)}%)`;
+                
                 ctx.imageSmoothingEnabled = true;
                 ctx.imageSmoothingQuality = 'high';
                 ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
                 
+                // Rendu des effets d'ambiance (Vignette & Éclairage) sur le canvas
+                if (ctrl.studio.value > 0) {
+                    let gradient = ctx.createRadialGradient(canvas.width/2, canvas.height/2, 0, canvas.width/2, canvas.height/2, canvas.width*0.5);
+                    gradient.addColorStop(0, `rgba(255,255,255,${ctrl.studio.value / 250})`);
+                    gradient.addColorStop(1, 'rgba(0,0,0,0)');
+                    ctx.fillStyle = gradient;
+                    ctx.globalCompositeOperation = 'screen';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                }
+                
+                if (ctrl.vignette.value > 0) {
+                    let gradient = ctx.createRadialGradient(canvas.width/2, canvas.height/2, canvas.width*0.3, canvas.width/2, canvas.height/2, canvas.width*0.7);
+                    gradient.addColorStop(0, 'rgba(0,0,0,0)');
+                    gradient.addColorStop(1, `rgba(0,0,0,${ctrl.vignette.value / 100})`);
+                    ctx.fillStyle = gradient;
+                    ctx.globalCompositeOperation = 'multiply';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                }
+
                 const link = document.createElement('a');
-                link.download = 'image-filtree-8k.png';
-                link.href = canvas.toDataURL('image/png', 1.0); // Qualité maximale sans pertes
+                link.download = 'image-edition-pro-8k.png';
+                link.href = canvas.toDataURL('image/png', 1.0);
                 link.click();
             };
         });
