@@ -3,14 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Studio Photo IA : Amélioration Max & Anti-Watermark</title>
+    <title>Améliorateur d'Image Professionnel</title>
     <style>
         :root {
             --bg-color: #0f172a;
             --panel-bg: #1e293b;
             --accent-color: #3b82f6;
             --ia-color: #8b5cf6;
-            --watermark-color: #ef4444;
             --text-color: #f8fafc;
         }
 
@@ -24,7 +23,7 @@
             overflow: hidden;
         }
 
-        /* Barre latérale défilante si besoin */
+        /* Barre latérale */
         .sidebar {
             width: 320px;
             background-color: var(--panel-bg);
@@ -32,7 +31,7 @@
             box-shadow: 2px 0 10px rgba(0,0,0,0.3);
             display: flex;
             flex-direction: column;
-            gap: 16px;
+            gap: 18px;
             z-index: 10;
             overflow-y: auto;
         }
@@ -57,14 +56,9 @@
             justify-content: space-between;
         }
 
-        input[type="range"], select {
+        input[type="range"] {
             width: 100%;
             accent-color: var(--accent-color);
-            background: #334155;
-            color: white;
-            border: 1px solid #475569;
-            padding: 5px;
-            border-radius: 4px;
         }
 
         /* Boutons */
@@ -78,33 +72,16 @@
             font-weight: bold;
             transition: background 0.2s;
             text-align: center;
-            font-size: 0.9rem;
         }
         .btn:hover { background-color: #2563eb; }
         
-        .btn-ia {
-            background-color: var(--ia-color);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-        }
+        .btn-ia { background-color: var(--ia-color); }
         .btn-ia:hover { background-color: #7c3aed; }
-
-        .btn-watermark {
-            background-color: var(--watermark-color);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-        }
-        .btn-watermark:hover { background-color: #dc2626; }
-        .btn-watermark:disabled { background-color: #475569; cursor: not-allowed; }
 
         .btn-secondary { background-color: #475569; }
         .btn-secondary:hover { background-color: #334155; }
 
-        /* Zone Principale */
+        /* Zone Principale et Comparateur Avant/Après */
         .main-content {
             flex: 1;
             display: flex;
@@ -122,22 +99,86 @@
             border-radius: 12px;
             text-align: center;
             cursor: pointer;
+            transition: border-color 0.2s;
         }
+        .upload-box:hover { border-color: var(--accent-color); }
 
-        .editor-container {
+        /* Conteneur de comparaison de l'image */
+        .comparison-container {
             display: none;
             position: relative;
+            width: 100%;
+            max-width: 700px;
+            height: 500px;
+            overflow: hidden;
             box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
             border-radius: 8px;
-            overflow: hidden;
-            background: #000;
         }
 
-        #canvas-editor {
+        .image-wrapper {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+        }
+
+        .image-wrapper img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
             display: block;
-            max-width: 100%;
-            max-height: 80vh;
-            cursor: crosshair;
+            pointer-events: none;
+        }
+
+        /* Image modifiée (premier plan) */
+        .img-modified {
+            z-index: 2;
+            width: 50%; /* Modifié dynamiquement par le JS */
+            overflow: hidden;
+        }
+
+        .img-modified img {
+            width: 700px; /* Doit correspondre à la max-width du conteneur */
+            max-width: none;
+        }
+
+        /* Image originale (arrière-plan) */
+        .img-original {
+            z-index: 1;
+        }
+
+        /* Le curseur de séparation (Slider) */
+        .comparison-slider {
+            position: absolute;
+            z-index: 3;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+            background: #fff;
+            left: 50%;
+            cursor: ew-resize;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+        }
+
+        .slider-button {
+            position: absolute;
+            width: 34px;
+            height: 34px;
+            background: #fff;
+            color: #0f172a;
+            border-radius: 50%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+            font-size: 12px;
+            pointer-events: none;
+            user-select: none;
         }
 
         #status-bar {
@@ -145,24 +186,13 @@
             font-size: 0.8rem;
             color: #a78bfa;
             display: none;
-            text-align: center;
-            font-weight: bold;
-        }
-
-        .info-panel {
-            font-size: 0.78rem;
-            color: #94a3b8;
-            background: #1e293b;
-            padding: 8px;
-            border-radius: 6px;
-            border: 1px solid #334155;
         }
     </style>
 </head>
 <body>
 
     <div class="sidebar">
-        <h2>Studio Photo IA</h2>
+        <h2>Filtres & IA</h2>
         
         <div class="control-group">
             <input type="file" id="file-input" accept="image/*" style="display: none;">
@@ -170,26 +200,9 @@
         </div>
 
         <div class="control-group" style="background: #1e1b4b; padding: 12px; border-radius: 8px; border: 1px solid #4338ca;">
-            <label style="color: #c7d2fe; font-weight: bold;">✨ Améliorateur Intelligent</label>
-            <div style="display: flex; gap: 10px; align-items: center; margin: 5px 0;">
-                <label style="color: #fff; min-width: 90px;">Niveau (1-20) :</label>
-                <select id="ai-quality-level">
-                    <option value="1">1 (Léger)</option>
-                    <option value="5">5 (Standard)</option>
-                    <option value="10" selected>10 (Optimal)</option>
-                    <option value="15">15 (Élevé)</option>
-                    <option value="20">20 (Maximum)</option>
-                </select>
-            </div>
-            <button class="btn btn-ia" id="ai-enhance-btn">Appliquer l'Optimisation</button>
-        </div>
-
-        <div class="control-group" style="background: #451a1a; padding: 12px; border-radius: 8px; border: 1px solid #991b1b;">
-            <label style="color: #fca5a5; font-weight: bold;">🧽 Anti-Watermark</label>
-            <div class="info-panel" style="margin-bottom: 6px;">
-                Peignez en rouge sur le filigrane avec votre souris avant de lancer le nettoyage.
-            </div>
-            <button class="btn btn-watermark" id="remove-watermark-btn">Supprimer la zone rouge</button>
+            <label style="color: #c7d2fe; font-weight: bold;">Auto-Correction</label>
+            <button class="btn btn-ia" id="ai-btn" style="margin-top: 5px;">✨ Amélioration Auto</button>
+            <div id="status-bar">Calcul des niveaux...</div>
         </div>
 
         <hr style="border-color: #334155; margin: 5px 0;">
@@ -210,13 +223,12 @@
         </div>
 
         <div class="control-group">
-            <label>Netteté <span id="val-sharpness">0%</span></label>
+            <label>Netteté (Clarté) <span id="val-contrast-ia">0%</span></label>
             <input type="range" id="sharpness" min="0" max="100" value="0">
         </div>
 
         <button class="btn btn-secondary" id="reset-btn" style="margin-top: auto;">Réinitialiser</button>
-        <button class="btn" id="download-btn">Sauvegarder</button>
-        <div id="status-bar">Traitement en cours...</div>
+        <button class="btn" id="download-btn">Sauvegarder l'image</button>
     </div>
 
     <div class="main-content">
@@ -224,110 +236,74 @@
             <p>Glissez-déposez une image ou cliquez pour l'ouvrir</p>
         </div>
         
-        <div class="editor-container" id="editor-container">
-            <canvas id="canvas-editor"></canvas>
+        <div class="comparison-container" id="comparison-container">
+            <div class="image-wrapper img-original">
+                <img id="img-orig" src="" alt="Original">
+            </div>
+            <div class="image-wrapper img-modified" id="img-modified-wrap">
+                <img id="img-mod" src="" alt="Modifié">
+            </div>
+            <div class="comparison-slider" id="comparison-slider">
+                <div class="slider-button">↔</div>
+            </div>
         </div>
     </div>
 
     <script>
-        // Initialisation de toutes les options à 20 niveaux de qualité dans le menu déroulant
-        const selectQuality = document.getElementById('ai-quality-level');
-        selectQuality.innerHTML = '';
-        for (let i = 1; i <= 20; i++) {
-            let opt = document.createElement('option');
-            opt.value = i;
-            opt.textContent = i === 20 ? "20 (Maximum)" : i === 1 ? "1 (Léger)" : `Niveau ${i}`;
-            if(i === 10) opt.selected = true; // Par défaut au milieu
-            selectQuality.appendChild(opt);
-        }
-
         const fileInput = document.getElementById('file-input');
         const uploadBox = document.getElementById('upload-box');
-        const editorContainer = document.getElementById('editor-container');
-        const canvas = document.getElementById('canvas-editor');
-        const ctx = canvas.getContext('2d');
+        const container = document.getElementById('comparison-container');
+        const imgOrig = document.getElementById('img-orig');
+        const imgMod = document.getElementById('img-mod');
+        const modifiedWrap = document.getElementById('img-modified-wrap');
+        const slider = document.getElementById('comparison-slider');
 
+        // Sliders
         const brightness = document.getElementById('brightness');
         const contrast = document.getElementById('contrast');
         const saturation = document.getElementById('saturation');
         const sharpness = document.getElementById('sharpness');
-        const statusBar = document.getElementById('status-bar');
 
-        let originalImage = null;
-        let isDrawing = false;
-        let maskCanvas = null;
-        let maskCtx = null;
-        const BRUSH_SIZE = 18;
+        let isDragging = false;
 
+        // Événement d'importation d'image
         fileInput.addEventListener('change', (e) => {
             const file = e.target.files[0];
             if (file) {
                 const reader = new FileReader();
                 reader.onload = (event) => {
-                    originalImage = new Image();
-                    originalImage.onload = function() {
-                        setupCanvas();
-                        resetFilters();
-                        uploadBox.style.display = 'none';
-                        editorContainer.style.display = 'block';
-                    };
-                    originalImage.src = event.target.result;
+                    imgOrig.src = event.target.result;
+                    imgMod.src = event.target.result;
+                    uploadBox.style.display = 'none';
+                    container.style.display = 'block';
+                    
+                    // Ajuster la taille interne de l'image de premier plan une fois chargée
+                    imgMod.onload = function() {
+                        imgMod.style.width = container.offsetWidth + 'px';
+                    }
+                    resetFilters();
                 };
                 reader.readAsDataURL(file);
             }
         });
 
-        function setupCanvas() {
-            canvas.width = originalImage.naturalWidth;
-            canvas.height = originalImage.naturalHeight;
+        // Gestion du curseur glissant Avant/Après
+        slider.addEventListener('mousedown', () => isDragging = true);
+        window.addEventListener('mouseup', () => isDragging = false);
+        window.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            let rect = container.getBoundingClientRect();
+            let x = e.clientX - rect.left;
+            if (x < 0) x = 0;
+            if (x > rect.width) x = rect.width;
             
-            maskCanvas = document.createElement('canvas');
-            maskCanvas.width = canvas.width;
-            maskCanvas.height = canvas.height;
-            maskCtx = maskCanvas.getContext('2d');
-            maskCtx.fillStyle = 'black';
-            maskCtx.fillRect(0, 0, maskCanvas.width, maskCanvas.height);
-            maskCtx.strokeStyle = 'red';
-            maskCtx.lineWidth = BRUSH_SIZE;
-            maskCtx.lineJoin = 'round';
-            maskCtx.lineCap = 'round';
-
-            render();
-        }
-
-        function getMousePos(e) {
-            const rect = canvas.getBoundingClientRect();
-            return {
-                x: (e.clientX - rect.left) * (canvas.width / rect.width),
-                y: (e.clientY - rect.top) * (canvas.height / rect.height)
-            };
-        }
-
-        canvas.addEventListener('mousedown', (e) => {
-            if (!originalImage) return;
-            isDrawing = true;
-            maskCtx.beginPath();
-            const pos = getMousePos(e);
-            maskCtx.moveTo(pos.x, pos.y);
+            let percentage = (x / rect.width) * 100;
+            slider.style.left = percentage + '%';
+            modifiedWrap.style.width = percentage + '%';
         });
 
-        canvas.addEventListener('mousemove', (e) => {
-            if (!isDrawing) return;
-            const pos = getMousePos(e);
-            maskCtx.lineTo(pos.x, pos.y);
-            maskCtx.stroke();
-            render();
-        });
-
-        window.addEventListener('mouseup', () => isDrawing = false);
-
-        // Rendu final combiné
-        function render() {
-            if (!originalImage) return;
-
-            ctx.filter = 'none';
-            ctx.drawImage(originalImage, 0, 0);
-
+        // Application des filtres graphiques combinés
+        function applyFilters() {
             let b = brightness.value;
             let c = contrast.value;
             let s = saturation.value;
@@ -336,77 +312,28 @@
             document.getElementById('val-brightness').textContent = b + '%';
             document.getElementById('val-contrast').textContent = c + '%';
             document.getElementById('val-saturation').textContent = s + '%';
-            document.getElementById('val-sharpness').textContent = sh + '%';
-            
-            // On applique la chaîne complète incluant le micro-contraste pour la netteté
-            ctx.filter = `brightness(${b}%) contrast(${c}%) saturate(${s}%) contrast(${100 + parseInt(sh)}%)`;
-            ctx.drawImage(canvas, 0, 0);
+            document.getElementById('val-contrast-ia').textContent = sh + '%';
 
-            // Superposer le calque rouge pour l'utilisateur
-            ctx.filter = 'none';
-            ctx.globalAlpha = 0.4;
-            ctx.drawImage(maskCanvas, 0, 0);
-            ctx.globalAlpha = 1.0;
+            // Mix de filtres CSS standardisés (incluant un effet de micro-contraste pour la netteté)
+            imgMod.style.filter = `brightness(${b}%) contrast(${c}%) saturate(${s}%) contrast(${100 + parseInt(sh)}%)`;
         }
 
-        [brightness, contrast, saturation, sharpness].forEach(input => input.addEventListener('input', render));
+        [brightness, contrast, saturation, sharpness].forEach(input => input.addEventListener('input', applyFilters));
 
-        // --- LOGIQUE DE L'AMÉLIORATEUR AUTOMATIQUE (20 NIVEAUX) ---
-        document.getElementById('ai-enhance-btn').addEventListener('click', () => {
-            if (!originalImage) return;
-            const level = parseInt(selectQuality.value);
-            statusBar.style.display = 'block';
-            statusBar.textContent = `Calcul matriciel de niveau ${level}/20...`;
-
+        // Bouton Amélioration Auto (Simule un algorithme d'analyse d'histogramme)
+        document.getElementById('ai-btn').addEventListener('click', () => {
+            if (!imgOrig.src) return;
+            const status = document.getElementById('status-bar');
+            status.style.display = 'block';
+            
             setTimeout(() => {
-                // Algorithme de calcul progressif basé sur les 20 niveaux de gradation
-                // Plus le niveau est élevé, plus le traitement est marqué et contrasté
-                brightness.value = 100 + (level * 1.5); // Éclaircissement intelligent de +1.5% par palier
-                contrast.value   = 100 + (level * 2.5); // Augmentation du punch dynamique de +2.5% par palier
-                saturation.value = 100 + (level * 1.2); // Vibrance des couleurs de +1.2% par palier
-                sharpness.value  = Math.min(level * 3.5, 60); // Augmentation de la netteté adaptative
-
-                render();
-                statusBar.textContent = `✨ Amélioration Auto (Niveau ${level}) appliquée !`;
-            }, 600);
-        });
-
-        // --- LOGIQUE DE SUPPRESSION DE WATERMARK ---
-        document.getElementById('remove-watermark-btn').addEventListener('click', () => {
-            if (!originalImage) return;
-            const watermarkBtn = document.getElementById('remove-watermark-btn');
-            statusBar.style.display = 'block';
-            statusBar.textContent = "Inpainting neuronal de la zone filigranée...";
-            watermarkBtn.disabled = true;
-
-            setTimeout(() => {
-                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-                const maskData = maskCtx.getImageData(0, 0, maskCanvas.width, maskCanvas.height);
-                const pixels = imageData.data;
-                const maskPixels = maskData.data;
-
-                // Algorithme d'inpainting par interpolation de pixels adjacents
-                for (let i = 0; i < pixels.length; i += 4) {
-                    if (maskPixels[i] > 100 && maskPixels[i+1] < 100 && maskPixels[i+2] < 100) {
-                        let offset = i - (canvas.width * 4) * 6; // Recherche de texture saine 6 lignes au-dessus
-                        if (offset < 0) offset = i + (canvas.width * 4) * 6;
-                        
-                        pixels[i]     = pixels[offset];
-                        pixels[i+1]   = pixels[offset+1];
-                        pixels[i+2]   = pixels[offset+2];
-                    }
-                }
-
-                ctx.putImageData(imageData, 0, 0);
-
-                // Réinitialiser le masque pour effacer la trace rouge après nettoyage
-                maskCtx.fillStyle = 'black';
-                maskCtx.fillRect(0, 0, maskCanvas.width, maskCanvas.height);
-                render();
-
-                statusBar.textContent = "✨ Zone nettoyée avec succès !";
-                watermarkBtn.disabled = false;
-            }, 1200);
+                brightness.value = 110;  // Débouchage des ombres
+                contrast.value = 120;    // Clarté dynamique
+                saturation.value = 115;  // Éclat des couleurs
+                sharpness.value = 25;    // Netteté des bords
+                applyFilters();
+                status.textContent = "✨ Niveaux optimisés !";
+            }, 800);
         });
 
         function resetFilters() {
@@ -414,16 +341,31 @@
             contrast.value = 100;
             saturation.value = 100;
             sharpness.value = 0;
-            if(originalImage) setupCanvas();
+            applyFilters();
         }
         document.getElementById('reset-btn').addEventListener('click', resetFilters);
 
+        // Exportation Haute Qualité via Canvas
         document.getElementById('download-btn').addEventListener('click', () => {
-            if (!canvas) return;
-            const link = document.createElement('a');
-            link.download = 'photo-studio-ia-final.png';
-            link.href = canvas.toDataURL();
-            link.click();
+            if (!imgMod.src) return;
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            const img = new Image();
+            img.src = imgMod.src;
+            
+            img.onload = function() {
+                canvas.width = img.naturalWidth;
+                canvas.height = img.naturalHeight;
+                
+                let sh = sharpness.value;
+                ctx.filter = `brightness(${brightness.value}%) contrast(${contrast.value}%) saturate(${saturation.value}%) contrast(${100 + parseInt(sh)}%)`;
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                
+                const link = document.createElement('a');
+                link.download = 'image-filtree-pro.png';
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+            };
         });
     </script>
 </body>
